@@ -1,46 +1,32 @@
 name: Build Flutter APK
-
 on:
   workflow_dispatch:
     inputs:
       app_name:
-        description: 'Nombre de la app'
         required: true
         default: 'MiApp'
       zip_url:
-        description: 'URL del ZIP del proyecto'
         required: true
         default: ''
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
-
-      # 🔥 FLUTTER 3.24.3 fijo para que acepte Gradle 8.12.0
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
           flutter-version: '3.24.3'
           cache: true
-
       - name: Descargar ZIP
         run: |
-          mkdir -p project
-          cd project
+          mkdir -p project && cd project
           curl -L -o project.zip "${{ github.event.inputs.zip_url }}"
-          unzip -o project.zip
-          rm project.zip
-
+          unzip -o project.zip && rm project.zip
       - name: Detectar proyecto
         id: find_project
         run: |
@@ -50,26 +36,16 @@ jobs:
             DIR=$(find project -name "pubspec.yaml" -exec dirname {} \; | head -1)
             echo "dir=$DIR" >> $GITHUB_OUTPUT
           fi
-
       - name: Flutter pub get
-        run: |
-          cd ${{ steps.find_project.outputs.dir }}
-          flutter pub get
-
-      # 🔥 Bandera extra para saltar la validación de Gradle por si acaso
+        run: cd ${{ steps.find_project.outputs.dir }} && flutter pub get
       - name: Build APK
-        run: |
-          cd ${{ steps.find_project.outputs.dir }}
-          flutter build apk --release --no-shrink --android-skip-build-dependency-validation
-
+        run: cd ${{ steps.find_project.outputs.dir }} && flutter build apk --release --no-shrink --android-skip-build-dependency-validation
       - name: Renombrar APK
         run: |
           cd ${{ steps.find_project.outputs.dir }}
           APK=$(find build -name "*.apk" | head -1)
           cp "$APK" "${{ github.event.inputs.app_name }}_release.apk"
-
-      - name: Subir artefacto
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ github.event.inputs.app_name }}
           path: ${{ steps.find_project.outputs.dir }}/${{ github.event.inputs.app_name }}_release.apk
