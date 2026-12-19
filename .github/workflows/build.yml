@@ -19,17 +19,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # 🔧 EDITADO: setup-java v4 → v5 (v4 estaba deprecado y daba warning)
       - name: Setup Java 17
         uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      # 🔧 EDITADO: Se agregó flutter-version fija '3.24.3'
-      # Antes estaba solo channel: 'stable' → descargaba Flutter 3.50 (último)
-      # Flutter 3.50 exige Gradle 9.3.1, pero tu proyecto usa Gradle 8.12.0
-      # Con Flutter 3.24.3 el Gradle 8.12.0 de tu proyecto sí es compatible
+      # 🔧 AQUÍ ESTÁ EL ARREGLO:
+      # Se fijó Flutter 3.24.3 para que sea compatible con el Gradle 8.12.0 de tu proyecto.
+      # Sin esto, GitHub descarga Flutter 3.50 que exige Gradle 9.3.1 y falla.
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
