@@ -3,11 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       app_name:
-        description: 'Nombre de la app'
+        description: 'Nombre'
         required: true
         default: 'MiApp'
       zip_url:
-        description: 'URL del ZIP del proyecto'
+        description: 'URL ZIP'
         required: true
         default: ''
 jobs:
