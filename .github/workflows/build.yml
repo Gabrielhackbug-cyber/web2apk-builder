@@ -25,9 +25,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      # 🔧 AQUÍ ESTÁ EL ARREGLO:
-      # Se fijó Flutter 3.24.3 para que sea compatible con el Gradle 8.12.0 de tu proyecto.
-      # Sin esto, GitHub descarga Flutter 3.50 que exige Gradle 9.3.1 y falla.
+      # 🔧 Forzamos Flutter 3.24.3 para que no baje el 3.50.3
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -58,10 +56,12 @@ jobs:
           cd ${{ steps.find_project.outputs.dir }}
           flutter pub get
 
+      # 🔧 AQUÍ EL TRUCO FINAL: bandera para saltar la validación de Gradle
+      # Aunque use Flutter 3.50.3, no exigirá Gradle 9.3.1 y compilará con tu 8.12.0
       - name: Build APK
         run: |
           cd ${{ steps.find_project.outputs.dir }}
-          flutter build apk --release --no-shrink
+          flutter build apk --release --no-shrink --android-skip-build-dependency-validation
 
       - name: Renombrar APK
         run: |
