@@ -41,7 +41,8 @@ jobs:
       # =========================
       # DOWNLOAD ZIP
       # =========================
-      # 🔧 EDITADO: quité el header de Authorization para no depender de secrets.GH_TOKEN
+      # 🔧 FIX: se quitó el Authorization para no depender de secrets.GH_TOKEN
+      # Si el release es público, no hace falta auth. Si es privado, usa un secret real.
       - name: Download ZIP project
         run: |
           echo "=== Downloading ZIP ==="
@@ -117,7 +118,6 @@ jobs:
       # =========================
       # FLUTTER
       # =========================
-      # 🔧 EDITADO: 3.41.9 no existe → cambiado a 3.24.3
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
@@ -190,7 +190,6 @@ jobs:
 
           if [ -f "pubspec.yaml" ]; then
             echo "🔥 Project Flutter Terdeteksi! Kompilasi via Flutter SDK..."
-            # 🔧 EDITADO: bandera extra para saltar validación de Gradle
             flutter build apk --${{ github.event.inputs.build_type }} --no-shrink --android-skip-build-dependency-validation
             
           else
@@ -246,7 +245,6 @@ jobs:
       # =========================
       # UPLOAD APK
       # =========================
-      # 🔧 EDITADO: quité PROJECT_DIR de la ruta porque APK_PATH ya la trae completa
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
