@@ -1,0 +1,147 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobId:
+        description: 'Build Job ID'
+        required: true
+      userId:
+        description: 'User ID'
+        required: true
+      payload:
+        description: 'Build Payload (JSON)'
+        required: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '11'
+          cache: gradle
+
+      # 🔧 AGREGADO: Flutter (no borra nada de arriba)
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: '3.24.3'
+          cache: true
+
+      - name: Parse Payload
+        id: payload
+        run: |
+          PAYLOAD=`echo '${{ inputs.payload }}' | base64 -w 0`
+          echo "payload_b64=${PAYLOAD}" >> $GITHUB_OUTPUT
+
+      - name: Download ZIP if needed
+        run: |
+          PAYLOAD=${{ inputs.payload }}
+          if echo "$PAYLOAD" | grep -q "zipAssetUrl"; then
+            ZIP_URL=$(echo "$PAYLOAD" | grep -o '"zipAssetUrl":"[^"]*"' | cut -d'"' -f4)
+            if [ -n "$ZIP_URL" ]; then
+              echo "Downloading project ZIP..."
+              curl -L -o project.zip "$ZIP_URL" || echo "ZIP download failed, continuing..."
+              if [ -f "project.zip" ]; then
+                unzip -q project.zip -d src/ || true
+              fi
+            fi
+          fi
+
+      - name: Build APK
+        env:
+          JOB_ID: ${{ inputs.jobId }}
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          echo "Starting build for job: $JOB_ID"
+          
+          # Default configurations
+          APP_NAME="Web2APK"
+          PACKAGE_NAME="com.web2apk.app"
+          
+          # Extract from payload if available
+          if [ -n "$PAYLOAD" ]; then
+            APP_NAME=$(echo "$PAYLOAD" | grep -o '"appName":"[^"]*"' | cut -d'"' -f4 || echo "Web2APK")
+            PACKAGE_NAME=$(echo "$PAYLOAD" | grep -o '"packageName":"[^"]*"' | cut -d'"' -f4 || echo "com.web2apk.app")
+          fi
+          
+          echo "App Name: $APP_NAME"
+          echo "Package: $PACKAGE_NAME"
+          
+          # Build logic here - modify based on your project structure
+          if [ -f "build.gradle" ]; then
+            ./gradlew build --no-daemon
+          else
+            echo "Warning: No build.gradle found. Creating minimal APK..."
+            mkdir -p build/outputs/apk/release
+            # Placeholder - in real scenario, you'd have your build setup here
+          fi
+          
+          # Ensure output directory exists
+          mkdir -p build/outputs/apk/release
+
+          # 🔧 AGREGADO: si es Flutter, compilar de verdad
+          if [ -f "src/pubspec.yaml" ]; then
+            cd src
+            flutter pub get
+            flutter build apk --release --no-shrink --android-skip-build-dependency-validation
+          fi
+
+          # 🔧 AGREGADO: si es Android nativo con gradlew en src, compilar
+          if [ ! -f "src/pubspec.yaml" ]; then
+            GRADLEW=$(find src -name "gradlew" 2>/dev/null | head -n 1)
+            if [ -n "$GRADLEW" ]; then
+              chmod +x "$GRADLEW"
+              cd "$(dirname "$GRADLEW")"
+              ./gradlew assembleRelease --no-daemon
+            fi
+          fi
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk-${{ inputs.jobId }}
+          path: build/outputs/apk/release/**/*.apk
+          retention-days: 7
+          if-no-files-found: ignore
+
+      # 🔧 AGREGADO: buscar APK en cualquier parte y subirlo
+      - name: Find and upload APK
+        run: |
+          APK=$(find . -name "*.apk" 2>/dev/null | head -n 1)
+          if [ -z "$APK" ]; then
+            echo "✗ No APK found anywhere"
+            exit 1
+          fi
+          echo "✓ APK: $APK"
+          ls -lh "$APK"
+          echo "APK_PATH=$APK" >> $GITHUB_ENV
+
+      # 🔧 AGREGADO: subir artifact con la ruta real
+      - name: Upload artifact real
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ inputs.jobId }}-real
+          path: ${{ env.APK_PATH }}
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Check APK existence
+        run: |
+          if [ -f build/outputs/apk/release/*.apk ]; then
+            echo "✓ APK build successful"
+            ls -lh build/outputs/apk/release/*.apk
+          else
+            echo "✗ No APK found in build output"
+            exit 1
+          fi
