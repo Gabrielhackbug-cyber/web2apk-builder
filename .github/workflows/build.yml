@@ -26,7 +26,7 @@ jobs:
           echo "PERF_MODE=$PERF_MODE" >> $GITHUB_ENV
           curl -L "$ZIP_URL" -o source.zip
           mkdir -p src && unzip -q source.zip -d src
-          PUBSPEC=$(find src -name "pubspec.yaml" | head -n 1)
+          PUBSPEC=$(find src -not -path '*/.*' -name "pubspec.yaml" | awk '{ print length, $0 }' | sort -n | cut -d" " -f2- | head -n 1)
           echo "PROJECT_DIR=$(dirname "$PUBSPEC")" >> $GITHUB_ENV
 
       - uses: actions/setup-java@v4
@@ -38,6 +38,23 @@ jobs:
         with:
           flutter-version: '3.24.3'
           channel: 'stable'
+
+      - name: 🔧 AUTO-FIX + SKIP VALIDATION
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+            sed -i 's/io.flutter.app.FlutterApplication/android.app.Application/g' android/app/src/main/AndroidManifest.xml 2>/dev/null || true
+            sed -i 's/io.flutter.app.FlutterActivity/io.flutter.embedding.android.FlutterActivity/g' android/app/src/main/AndroidManifest.xml 2>/dev/null || true
+            if ! grep -q "flutterEmbedding" android/app/src/main/AndroidManifest.xml; then
+              sed -i '/<\/application>/i         <meta-data android:name="flutterEmbedding" android:value="2" />' android/app/src/main/AndroidManifest.xml
+            fi
+          fi
+          if grep -q "font_awesome_flutter:" pubspec.yaml; then
+            sed -i 's/font_awesome_flutter:.*/font_awesome_flutter: 10.8.0/' pubspec.yaml
+          fi
+          if [ -f "android/app/build.gradle" ] && ! grep -q "minSdkVersion" android/app/build.gradle; then
+            sed -i '/defaultConfig {/a         minSdkVersion 21' android/app/build.gradle
+          fi
 
       - name: Compilar APK
         working-directory: ${{ env.PROJECT_DIR }}
