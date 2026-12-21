@@ -48,9 +48,6 @@ jobs:
               sed -i '/<\/application>/i         <meta-data android:name="flutterEmbedding" android:value="2" />' android/app/src/main/AndroidManifest.xml
             fi
           fi
-          if grep -q "font_awesome_flutter:" pubspec.yaml; then
-            sed -i 's/font_awesome_flutter:.*/font_awesome_flutter: 10.8.0/' pubspec.yaml
-          fi
           if [ -f "android/app/build.gradle" ] && ! grep -q "minSdkVersion" android/app/build.gradle; then
             sed -i '/defaultConfig {/a         minSdkVersion 21' android/app/build.gradle
           fi
