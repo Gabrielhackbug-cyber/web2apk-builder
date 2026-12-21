@@ -15,70 +15,39 @@ on:
 
 jobs:
   build:
-    name: Build Flutter Artifacts
     runs-on: ubuntu-latest
     steps:
-      - name: Descargar y descomprimir ZIP del bot
+      - name: Descargar proyecto
         run: |
-          ZIP_URL=$(echo '${{ inputs.payload }}' | jq -r '.url // .zipUrl // .downloadUrl')
+          ZIP_URL=$(echo '${{ inputs.payload }}' | jq -r '.url')
+          BUILD_TYPE=$(echo '${{ inputs.payload }}' | jq -r '.buildType // "release"')
+          PERF_MODE=$(echo '${{ inputs.payload }}' | jq -r '.perfMode // "fast"')
+          echo "BUILD_TYPE=$BUILD_TYPE" >> $GITHUB_ENV
+          echo "PERF_MODE=$PERF_MODE" >> $GITHUB_ENV
           curl -L "$ZIP_URL" -o source.zip
-          mkdir -p src
-          unzip -q source.zip -d src
+          mkdir -p src && unzip -q source.zip -d src
           PUBSPEC=$(find src -name "pubspec.yaml" | head -n 1)
           echo "PROJECT_DIR=$(dirname "$PUBSPEC")" >> $GITHUB_ENV
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Install Flutter SDK
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.3'
           channel: 'stable'
 
-      - name: 🔧 AUTO-FIX + SKIP VALIDATION
+      - name: Compilar APK
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          echo "🔧 Memperbaiki kompatibilitas..."
-          
-          if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
-            sed -i 's/io.flutter.app.FlutterApplication/android.app.Application/g' android/app/src/main/AndroidManifest.xml 2>/dev/null || true
-            sed -i 's/io.flutter.app.FlutterActivity/io.flutter.embedding.android.FlutterActivity/g' android/app/src/main/AndroidManifest.xml 2>/dev/null || true
-            if ! grep -q "flutterEmbedding" android/app/src/main/AndroidManifest.xml; then
-              sed -i '/<\/application>/i         <meta-data android:name="flutterEmbedding" android:value="2" />' android/app/src/main/AndroidManifest.xml
-            fi
-          fi
+          flutter pub get
+          ABI_FLAG="--target-platform android-arm64"
+          if [ "$PERF_MODE" == "low" ]; then ABI_FLAG="--target-platform android-arm,android-arm64"; fi
+          flutter build apk --$BUILD_TYPE $ABI_FLAG --android-skip-build-dependency-validation
 
-          if grep -q "font_awesome_flutter:" pubspec.yaml; then
-            VERSION=$(grep "font_awesome_flutter:" pubspec.yaml | sed 's/.*: //' | tr -d '"' | sed 's/\^//g')
-            MAJOR=$(echo $VERSION | cut -d. -f1)
-            MINOR=$(echo $VERSION | cut -d. -f2)
-            if [ "$MAJOR" -ge 10 ] && [ "$MINOR" -ge 9 ]; then
-              sed -i 's/font_awesome_flutter:.*/font_awesome_flutter: 10.8.0/' pubspec.yaml
-            fi
-          fi
-
-          if [ -f "android/app/build.gradle" ]; then
-            if ! grep -q "minSdkVersion" android/app/build.gradle; then
-              sed -i '/defaultConfig {/a         minSdkVersion 21' android/app/build.gradle
-            fi
-          fi
-
-          echo "✅ Auto-fix selesai!"
-
-      - name: Flutter pub get
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter pub get
-
-      - name: Build APK
-        working-directory: ${{ env.PROJECT_DIR }}
-        run: flutter build apk --release --android-skip-build-dependency-validation
-
-      - name: Upload artifact para el bot
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ inputs.jobId }}
           path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/*.apk
