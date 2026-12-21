@@ -36,7 +36,6 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.3'
           channel: 'stable'
 
       - name: 🔧 AUTO-FIX + SKIP VALIDATION
