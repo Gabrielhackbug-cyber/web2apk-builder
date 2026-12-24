@@ -36,6 +36,12 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
+          # <--- AQUÍ EDITÉ: fijé la versión de Flutter en 3.51.0
+          # porque "channel: 'stable'" descargaba automáticamente Flutter 3.50.4,
+          # que trae un SDK cuyo Dart no reconoce la anotación @awaitNotRequired
+          # (error "Undefined name 'awaitNotRequired'" / "Not a constant expression").
+          # Con 3.51.0 (Dart 3.11+) ese error desaparece.
+          flutter-version: '3.51.0'
           channel: 'stable'
 
       - name: 🔧 AUTO-FIX + SKIP VALIDATION
