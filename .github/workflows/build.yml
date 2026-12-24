@@ -62,8 +62,10 @@ jobs:
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           flutter pub get
-          ABI_FLAG="--target-platform android-arm64"
-          if [ "$PERF_MODE" == "low" ]; then ABI_FLAG="--target-platform android-arm,android-arm64"; fi
+          # <--- AQUÍ EDITÉ: siempre incluir 32 bits (android-arm) y 64 bits (android-arm64)
+          # porque el Redmi 9C es 32 bits (armeabi-v7a) y el Redmi 15C es 64 bits (arm64-v8a).
+          # Así el APK funciona en ambos dispositivos.
+          ABI_FLAG="--target-platform android-arm,android-arm64"
           flutter build apk --$BUILD_TYPE $ABI_FLAG --android-skip-build-dependency-validation
 
       - uses: actions/upload-artifact@v4
